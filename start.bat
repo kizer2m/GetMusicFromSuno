@@ -98,19 +98,34 @@ if not exist "node_modules" (
     echo  [OK] Dependencies verified
 )
 
-:: ========== Free port 3000 ==========
-echo  [..] Freeing port 3000...
-taskkill /f /im node.exe >nul 2>&1
-echo  [OK] Port 3000 is free
+:: ========== Read PORT from .env (default 3000) ==========
+set APP_PORT=3000
+for /f "usebackq tokens=1,* delims==" %%a in (".env") do (
+    if /i "%%a"=="PORT" set APP_PORT=%%b
+)
+set APP_PORT=%APP_PORT: =%
+if "%APP_PORT%"=="" set APP_PORT=3000
+
+:: ========== Free configured port (only PID listening on it) ==========
+echo  [..] Checking port %APP_PORT%...
+set PORT_KILLED=0
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr /R /C:":%APP_PORT% .*LISTENING"') do (
+    if not "%%p"=="0" (
+        echo  [!!] Port %APP_PORT% is busy (PID: %%p^), stopping it...
+        taskkill /f /pid %%p >nul 2>&1
+        set PORT_KILLED=1
+    )
+)
+echo  [OK] Port %APP_PORT% is free
 
 :: ========== Start Server ==========
 echo.
-echo  [>>] Starting server...
+echo  [>>] Starting server on http://localhost:%APP_PORT% ...
 echo  ------------------------------------------
 echo.
 
 :: Open browser after 3 seconds (in background)
-start /b cmd /c "timeout /t 3 /nobreak >nul && start http://localhost:3000"
+start /b cmd /c "timeout /t 3 /nobreak >nul && start http://localhost:%APP_PORT%"
 
 :: Run server (keeps window open)
 node server.js

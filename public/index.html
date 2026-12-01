@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -32,14 +32,14 @@
       </div>
     </div>
     <div class="header-right">
-      <div class="balance-badge" id="balance-badge" title="API Credits Balance">
+      <button type="button" class="balance-badge" id="balance-badge" title="Click to refresh API Credits Balance">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10"/>
           <path d="M12 6v6l4 2"/>
         </svg>
         <span id="balance-value">Loading...</span>
-      </div>
-      <button class="theme-toggle" id="btn-theme" title="Toggle theme">
+      </button>
+      <button type="button" class="theme-toggle" id="btn-theme" title="Toggle theme">
         <!-- Sun icon (shown in dark mode → click to go light) -->
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="icon-sun">
           <circle cx="12" cy="12" r="5"/>
@@ -64,19 +64,48 @@
   <!-- ===== MAIN LAYOUT ===== -->
   <main class="app-main" id="app-main">
 
-    <!-- LEFT: Playlist -->
+    <!-- LEFT: Playlist & Saved Library -->
     <section class="panel panel-left" id="panel-playlist">
       <div class="panel-header">
-        <h2 class="panel-title">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M9 18V5l12-2v13"/>
-            <circle cx="6" cy="18" r="3"/>
-            <circle cx="18" cy="16" r="3"/>
-          </svg>
-          Playlist
-        </h2>
-        <span class="track-count" id="track-count">0 tracks</span>
+        <div class="playlist-tabs" role="tablist">
+          <button type="button" class="playlist-tab active" id="tab-session" data-tab="session" role="tab" aria-selected="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="16" r="3"/>
+            </svg>
+            Session
+            <span class="tab-count" id="session-count">0</span>
+          </button>
+          <button type="button" class="playlist-tab" id="tab-library" data-tab="library" role="tab" aria-selected="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+            Library
+            <span class="tab-count" id="library-count">0</span>
+          </button>
+        </div>
+
+        <div class="panel-header-actions">
+          <button type="button" class="icon-action-btn hidden" id="btn-refresh-library" title="Refresh saved tracks from done/">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+          </button>
+          <span class="track-count" id="track-count">0 tracks</span>
+        </div>
       </div>
+
+      <div class="library-search-bar hidden" id="library-search-bar">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="library-search-input" class="library-search-input" placeholder="Filter saved tracks by title, style, or prompt...">
+        <button type="button" id="library-search-clear" class="library-search-clear hidden" title="Clear search">&times;</button>
+      </div>
+
       <div class="playlist-container" id="playlist-container">
         <div class="playlist-empty" id="playlist-empty">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
@@ -84,8 +113,8 @@
             <circle cx="6" cy="18" r="3"/>
             <circle cx="18" cy="16" r="3"/>
           </svg>
-          <p>No tracks yet</p>
-          <span>Generate your first song!</span>
+          <p id="playlist-empty-title">No tracks yet</p>
+          <span id="playlist-empty-sub">Generate your first song!</span>
         </div>
         <ul class="playlist-list" id="playlist-list"></ul>
       </div>
@@ -100,24 +129,85 @@
           </svg>
           Generate
         </h2>
+
+        <!-- Simple / Custom Mode Toggle -->
+        <div class="mode-switch" id="mode-switch" role="group" aria-label="Generation mode">
+          <button type="button" class="mode-btn active" id="mode-simple" data-mode="simple">Simple</button>
+          <button type="button" class="mode-btn" id="mode-custom" data-mode="custom">Custom</button>
+        </div>
       </div>
 
       <div class="controls-body">
-        <!-- Prompt -->
-        <label class="field-label" for="prompt-input">Prompt</label>
-        <textarea
-          id="prompt-input"
-          class="prompt-textarea"
-          placeholder="Describe the music you want to create...&#10;e.g. Energetic synthwave track with retro vibes and pulsing bass"
-          rows="5"
-        ></textarea>
+        <!-- Custom Mode fields (Title + Style) -->
+        <div class="custom-fields hidden" id="custom-fields">
+          <div class="field-group">
+            <label class="field-label" for="title-input">Title <span class="label-optional">(optional)</span></label>
+            <input
+              type="text"
+              id="title-input"
+              class="text-input"
+              placeholder="e.g. Neon Horizon"
+              maxlength="80"
+            >
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="style-input">Style / Genre</label>
+            <input
+              type="text"
+              id="style-input"
+              class="text-input"
+              placeholder="e.g. synthwave, analog bass, atmospheric, 118 bpm"
+              maxlength="200"
+            >
+            <div class="style-chips" id="style-chips">
+              <button type="button" class="style-chip" data-tag="Synthwave">Synthwave</button>
+              <button type="button" class="style-chip" data-tag="Lo-Fi Hip Hop">Lo-Fi</button>
+              <button type="button" class="style-chip" data-tag="Cinematic Orchestral">Cinematic</button>
+              <button type="button" class="style-chip" data-tag="Cyberpunk Electronic">Cyberpunk</button>
+              <button type="button" class="style-chip" data-tag="Ambient Chill">Ambient</button>
+              <button type="button" class="style-chip" data-tag="Acoustic Indie">Acoustic</button>
+              <button type="button" class="style-chip" data-tag="Dark Rock">Rock</button>
+              <button type="button" class="style-chip" data-tag="Smooth Jazz">Jazz</button>
+            </div>
+          </div>
+        </div>
 
-        <!-- Song count -->
-        <label class="field-label" for="song-count">Number of Songs</label>
-        <div class="count-row">
-          <button class="count-btn" id="count-minus" title="Decrease">-</button>
-          <input type="number" id="song-count" class="count-input" value="1" min="1" max="20">
-          <button class="count-btn" id="count-plus" title="Increase">+</button>
+        <!-- Prompt / Lyrics -->
+        <div class="field-group" id="prompt-group">
+          <div class="field-label-row">
+            <label class="field-label" for="prompt-input" id="prompt-label">Prompt</label>
+            <span class="shortcut-hint" title="Press Ctrl+Enter to start generation">Ctrl + Enter</span>
+          </div>
+          <textarea
+            id="prompt-input"
+            class="prompt-textarea"
+            placeholder="Describe the music you want to create...&#10;e.g. Energetic synthwave track with retro vibes and pulsing bass"
+            rows="4"
+          ></textarea>
+        </div>
+
+        <!-- Options row: Song count & Instrumental -->
+        <div class="options-row">
+          <div class="count-group">
+            <label class="field-label" for="song-count">Number of Songs</label>
+            <div class="count-row">
+              <button class="count-btn" id="count-minus" type="button" title="Decrease">-</button>
+              <input type="number" id="song-count" class="count-input" value="1" min="1" max="20">
+              <button class="count-btn" id="count-plus" type="button" title="Increase">+</button>
+            </div>
+          </div>
+
+          <div class="instrumental-group">
+            <label class="instrumental-toggle checked" id="instrumental-toggle" for="instrumental-check" title="Instrumental: Checked = music without vocals. Unchecked = with vocals.">
+              <input type="checkbox" id="instrumental-check" class="instrumental-input" checked>
+              <span class="custom-checkbox">
+                <svg class="check-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+              </span>
+              <span class="instrumental-text">Instrumental</span>
+            </label>
+          </div>
         </div>
 
         <!-- Model & Format selectors (side by side) -->
@@ -170,13 +260,19 @@
 
         <!-- Action buttons -->
         <div class="action-row">
-          <button class="btn btn-generate" id="btn-generate" title="Start generating">
+          <button type="button" class="btn btn-generate" id="btn-generate" title="Start generating (Ctrl+Enter)">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
             </svg>
             Generate
           </button>
-          <button class="btn btn-reset" id="btn-reset" title="Reset all">
+          <button type="button" class="btn btn-stop hidden" id="btn-stop" title="Stop active generation">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="6" width="12" height="12" rx="2"/>
+            </svg>
+            Stop
+          </button>
+          <button type="button" class="btn btn-reset" id="btn-reset" title="Reset session">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="1 4 1 10 7 10"/>
               <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
@@ -228,19 +324,19 @@
       </div>
 
       <div class="player-controls">
-        <button class="player-btn" id="btn-prev" title="Previous track">
+        <button type="button" class="player-btn" id="btn-prev" title="Previous track">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
             <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
           </svg>
         </button>
-        <button class="player-btn player-btn-skip" id="btn-rewind" title="Rewind 10s">
+        <button type="button" class="player-btn player-btn-skip" id="btn-rewind" title="Rewind 10s (Left Arrow)">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M1 4v6h6"/>
             <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
           </svg>
           <span class="skip-label">10</span>
         </button>
-        <button class="player-btn player-btn-play" id="btn-play" title="Play / Pause">
+        <button type="button" class="player-btn player-btn-play" id="btn-play" title="Play / Pause (Space)">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" id="icon-play">
             <polygon points="5 3 19 12 5 21 5 3"/>
           </svg>
@@ -249,17 +345,26 @@
             <rect x="14" y="4" width="4" height="16"/>
           </svg>
         </button>
-        <button class="player-btn player-btn-skip" id="btn-forward" title="Forward 10s">
+        <button type="button" class="player-btn player-btn-skip" id="btn-forward" title="Forward 10s (Right Arrow)">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M23 4v6h-6"/>
             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
           </svg>
           <span class="skip-label">10</span>
         </button>
-        <button class="player-btn" id="btn-next" title="Next track">
+        <button type="button" class="player-btn" id="btn-next" title="Next track">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
             <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
           </svg>
+        </button>
+        <button type="button" class="player-btn player-btn-repeat" id="btn-repeat" title="Repeat: Off">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="17 1 21 5 17 9"/>
+            <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+            <polyline points="7 23 3 19 7 15"/>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+          </svg>
+          <span class="repeat-one-badge hidden" id="repeat-one-badge">1</span>
         </button>
       </div>
 
@@ -270,17 +375,45 @@
           <span id="player-duration">0:00</span>
         </div>
         <span class="player-format-badge" id="player-format-badge">WAV</span>
-        <button class="player-btn player-btn-volume" id="btn-volume" title="Mute / Unmute">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" id="icon-volume-on">
-            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
-          </svg>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" id="icon-volume-off" class="hidden">
-            <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
-          </svg>
-        </button>
+        <div class="volume-control">
+          <button type="button" class="player-btn player-btn-volume" id="btn-volume" title="Mute / Unmute (M)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" id="icon-volume-on">
+              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+            </svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" id="icon-volume-off" class="hidden">
+              <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+            </svg>
+          </button>
+          <input type="range" id="volume-slider" class="volume-slider" min="0" max="1" step="0.01" value="1" title="Volume (Up/Down Arrow)">
+        </div>
       </div>
     </div>
   </footer>
+
+  <!-- ===== TRACK DETAILS / LYRICS MODAL ===== -->
+  <div class="modal-overlay hidden" id="track-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-header-info">
+          <div class="modal-art" id="modal-art"></div>
+          <div>
+            <h3 class="modal-title" id="modal-title">Track Details</h3>
+            <div class="modal-badges" id="modal-badges"></div>
+          </div>
+        </div>
+        <button type="button" class="modal-close" id="modal-close" title="Close (Esc)">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="modal-copy-btn">Copy Text</button>
+        <button type="button" class="btn btn-secondary" id="modal-reuse-btn">Use in Generator</button>
+        <button type="button" class="btn btn-generate modal-download-btn" id="modal-download-btn">Download</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TOAST NOTIFICATIONS ===== -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>

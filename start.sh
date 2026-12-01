@@ -91,31 +91,35 @@ else
     echo "[OK] Dependencies verified"
 fi
 
-# ========== Free port 3000 ==========
-echo "[..] Freeing port 3000..."
+# ========== Read PORT from .env (default 3000) ==========
+APP_PORT=$(grep -E '^PORT=' .env | head -1 | cut -d '=' -f2- | tr -d '[:space:]\r')
+[ -z "$APP_PORT" ] && APP_PORT=3000
+
+# ========== Free configured port ==========
+echo "[..] Checking port ${APP_PORT}..."
 if command -v lsof &> /dev/null; then
-    PID=$(lsof -ti:3000 2>/dev/null)
+    PID=$(lsof -ti:"$APP_PORT" 2>/dev/null)
     if [ -n "$PID" ]; then
-        echo "[!!] Port 3000 is busy (PID: $PID), killing..."
+        echo "[!!] Port ${APP_PORT} is busy (PID: $PID), killing..."
         kill -9 $PID 2>/dev/null
     fi
 elif command -v fuser &> /dev/null; then
-    fuser -k 3000/tcp 2>/dev/null
+    fuser -k "${APP_PORT}/tcp" 2>/dev/null
 fi
-echo "[OK] Port 3000 is free"
+echo "[OK] Port ${APP_PORT} is free"
 
 # ========== Start Server ==========
 echo ""
-echo "[>>] Starting server..."
+echo "[>>] Starting server on http://localhost:${APP_PORT} ..."
 echo "------------------------------------------"
 echo ""
 
 # Open browser after delay
 (sleep 3 && (
     if command -v xdg-open &> /dev/null; then
-        xdg-open http://localhost:3000
+        xdg-open "http://localhost:${APP_PORT}"
     elif command -v open &> /dev/null; then
-        open http://localhost:3000
+        open "http://localhost:${APP_PORT}"
     fi
 )) &
 

@@ -1,6 +1,6 @@
 # 🎵 Get Music From Suno — AI Music Generator
 
-[![Version](https://img.shields.io/badge/version-1.6.2-purple.svg)](https://github.com/kizer2m/GetMusicFromSuno)
+[![Version](https://img.shields.io/badge/version-1.8.0-purple.svg)](https://github.com/kizer2m/GetMusicFromSuno)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-brightgreen.svg)](https://nodejs.org/)
 [![Suno API](https://img.shields.io/badge/Suno_API-v5.5-blue.svg)](https://sunoapi.org)
@@ -25,18 +25,21 @@
 
 | Feature | Description |
 |---------|-------------|
-| **Text-to-Music** | Describe any genre, mood, or style — AI creates full songs |
+| **Text-to-Music & Custom Mode** | Simple text prompt or Custom Mode with Title, Style tags + presets, and custom Lyrics |
+| **Saved Library** | Browse, search, play directly from disk, download, or delete tracks saved in `done/` |
+| **Instrumental Toggle** | Checkbox for pure instrumentals (default) or songs with vocals |
 | **Suno V5.5 / V5 / V4.5+ / V4.5 All / V4.5 / V4** | Choose from 6 Suno AI model versions |
 | **Model Tooltips** | Hover any model for a description of its capabilities |
-| **WAV + MP3 Download** | Lossless WAV or compressed MP3 — automatic conversion |
-| **Built-in Audio Player** | Play, pause, skip, seek, rewind/forward 10s, volume control |
-| **Batch Generation** | Generate 1–20 songs per prompt |
-| **Auto-Save to Disk** | Tracks saved as `TrackName_V1.wav`, `TrackName_V2.wav` |
-| **Dark / Light Theme** | Toggle with sun/moon icon, persists in browser |
-| **Real-time Progress** | Live progress bar with status updates |
-| **API Credit Balance** | Monitor remaining Suno API credits |
+| **WAV + MP3 Download** | Lossless WAV or compressed MP3 — automatic conversion with safe filename collision handling |
+| **Built-in Audio Player** | Play, pause, skip, seek (mouse & touch), ±10s, repeat modes, volume slider, keyboard shortcuts |
+| **Batch Generation & Stop** | Generate 1–20 songs per prompt with instant Stop/Cancel protection |
+| **Auto-Save to Disk** | Atomic streamed saves (`TrackName_V1.wav`) with metadata persisted in `done/library.json` |
+| **Track Details & Lyrics Modal** | Inspect generated lyrics, prompt, tags, copy text, or reuse settings in one click |
+| **Dark / Light Theme** | Toggle with sun/moon icon, settings persisted in browser |
+| **Real-time Progress & Toasts** | Live progress bar, status updates, and toast notifications |
+| **API Credit Balance** | Monitor and click to refresh remaining Suno API credits |
 | **Detailed Console Logging** | Track info, tags, duration, model, watermark removal status |
-| **Cross-platform** | Windows (`start.bat`) + macOS/Linux (`start.sh`) |
+| **Cross-platform** | Windows (`start.bat`) + macOS/Linux (`start.sh`) with safe port-only cleanup |
 | **No Build Step** | Pure vanilla HTML/CSS/JS — just `npm start` |
 
 ---
@@ -180,6 +183,18 @@ GetMusicFromSuno/
 ---
 
 ## 📋 Changelog
+
+### v1.8.0
+- **Custom Mode:** Switch between Simple and Custom modes with Title, Style/Genre + quick preset chips, and custom Lyrics
+- **Saved Library Tab:** Browse, search, play directly from disk (`Range`-enabled), download, or delete previously saved tracks from `done/` (`done/library.json` metadata)
+- **Reliable Generation & Cancellation:** Added **Stop** button + `AbortController` / session tracking so Stop and Reset immediately cancel queued requests, polling, and pending WAV timers
+- **Bug Fixes:** Fixed stuck `V2` tracks after `FIRST_SUCCESS`, fixed `dblclick` listener leak on playlist updates, fixed filename collision skipping new tracks, added missing `.shake` validation animation, added polling & API timeouts, and reset artwork when switching to tracks without covers
+- **Player & UX Upgrades:** Volume slider, Repeat modes (Off / All / One), touch-friendly Pointer seek bar, Track Details & Lyrics modal, track row action buttons (Play, Details, Reuse, Download, Delete), Toast notifications, persisted settings (`localStorage`), and keyboard shortcuts (`Space`, `←/→`, `↑/↓`, `M`, `Ctrl+Enter`)
+- **Backend & Scripts Hardening:** Streaming `/api/proxy-audio` with HTTP `Range` support, atomic streamed disk writes, SSRF URL validation, localhost bind + CORS restriction, and safe port-only process cleanup in `start.bat` and `start.sh` (respects `PORT` from `.env`)
+
+### v1.7.0
+- Added Instrumental checkbox toggle (checked by default for pure music without vocals, unchecked for songs with vocals and lyrics)
+- Updated server console logging to display `Instrumental: Yes/No` status
 
 ### v1.6.2
 - Enhanced server console logging for API status polling

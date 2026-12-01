@@ -3,6 +3,8 @@ node_modules/
 downloads/
 done/*.mp3
 done/*.wav
+done/library.json
+done/*.part
 *.log
 dist/
 ]

@@ -8,6 +8,9 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const fsp = fs.promises;
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
 
 // Polyfill fetch for Node.js < 18
 if (typeof globalThis.fetch === 'undefined') {
@@ -21,18 +24,41 @@ if (typeof globalThis.fetch === 'undefined') {
 
 const app = express();
 const pkg = require('./package.json');
-const PORT = process.env.PORT || 3000;
+const PORT = parseInt(process.env.PORT, 10) || 3000;
+const HOST = process.env.HOST || '127.0.0.1';
 const API_KEY = process.env.SUNO_API_KEY;
 const API_BASE = process.env.SUNO_API_BASE || 'https://api.sunoapi.org/api/v1';
 const DONE_DIR = path.join(__dirname, 'done');
+const LIBRARY_FILE = path.join(DONE_DIR, 'library.json');
+const API_TIMEOUT_MS = 30000;
+const DOWNLOAD_TIMEOUT_MS = 120000;
 
 // Ensure done/ exists
 if (!fs.existsSync(DONE_DIR)) {
   fs.mkdirSync(DONE_DIR, { recursive: true });
 }
 
-app.use(cors());
-app.use(express.json());
+// Restrict CORS to local origins (or explicit CORS_ORIGIN env var)
+const allowedOrigins = new Set(
+  (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+);
+
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
+    if (
+      allowedOrigins.has(origin) ||
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
+    ) {
+      return callback(null, true);
+    }
+    return callback(new Error('CORS origin not allowed'));
+  },
+}));
+app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ========== Console Styling ==========
@@ -80,6 +106,144 @@ function drawBox(lines) {
   console.log(`${C.cyan}╚${border}╝${C.reset}\n`);
 }
 
+// ========== Security & File Utilities ==========
+const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
+function sanitizeFilename(name) {
+  let clean = String(name || '')
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+    .replace(/\.+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+  if (!clean || WINDOWS_RESERVED_RE.test(clean)) {
+    clean = 'track';
+  }
+  return clean;
+}
+
+function isPrivateOrLocalHost(hostname) {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    h === 'localhost' ||
+    h === '0.0.0.0' ||
+    h === '::1' ||
+    h.endsWith('.local') ||
+    h.endsWith('.internal') ||
+    h.endsWith('.localhost')
+  ) {
+    return true;
+  }
+  // IPv4 private / loopback / link-local ranges
+  const ipv4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+  // IPv6 loopback / unique local / link-local
+  if (/^(::1|fc|fd|fe8|fe9|fea|feb)/i.test(h)) {
+    return true;
+  }
+  return false;
+}
+
+function validateExternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return { valid: false, error: 'Missing URL' };
+  }
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return { valid: false, error: 'Invalid URL format' };
+  }
+  if (parsed.protocol !== 'https:') {
+    return { valid: false, error: 'Only HTTPS audio URLs are allowed' };
+  }
+  if (isPrivateOrLocalHost(parsed.hostname)) {
+    return { valid: false, error: 'Blocked private or local host URL' };
+  }
+  return { valid: true, url: parsed.toString() };
+}
+
+function toNodeReadable(body) {
+  if (!body) return null;
+  if (typeof body.pipe === 'function') return body;
+  if (typeof Readable.fromWeb === 'function') return Readable.fromWeb(body);
+  return null;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ========== Library Metadata Storage ==========
+let libraryWriteChain = Promise.resolve();
+
+async function readLibrary() {
+  try {
+    const raw = await fsp.readFile(LIBRARY_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function updateLibrary(mutator) {
+  libraryWriteChain = libraryWriteChain.then(async () => {
+    const entries = await readLibrary();
+    const updated = await mutator(entries);
+    const tmpFile = `${LIBRARY_FILE}.tmp`;
+    await fsp.writeFile(tmpFile, JSON.stringify(updated, null, 2), 'utf8');
+    await fsp.rename(tmpFile, LIBRARY_FILE);
+    return updated;
+  }).catch(err => {
+    logWarn('Library', `Failed to update library.json: ${err.message}`);
+  });
+  return libraryWriteChain;
+}
+
+async function getUniqueFilename(baseName, ver, ext) {
+  let candidate = `${baseName}_${ver}${ext}`;
+  let counter = 2;
+  while (true) {
+    try {
+      await fsp.access(path.join(DONE_DIR, candidate));
+      candidate = `${baseName}_${ver} (${counter})${ext}`;
+      counter++;
+    } catch {
+      return candidate;
+    }
+  }
+}
+
+function resolveDoneFile(filename) {
+  if (typeof filename !== 'string' || !filename) return null;
+  const safe = path.basename(filename);
+  if (safe !== filename) return null;
+  const ext = path.extname(safe).toLowerCase();
+  if (ext !== '.wav' && ext !== '.mp3') return null;
+  const fullPath = path.resolve(DONE_DIR, safe);
+  if (!fullPath.startsWith(path.resolve(DONE_DIR) + path.sep)) return null;
+  return { filename: safe, filepath: fullPath, ext };
+}
+
 // ========== API Utility ==========
 async function apiFetch(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
@@ -91,8 +255,16 @@ async function apiFetch(endpoint, options = {}) {
 
   logStep('API', `${options.method || 'GET'} ${url.replace(API_BASE, '')}`);
 
-  const res = await fetch(url, { ...options, headers });
-  const body = await res.json();
+  const res = await fetchWithTimeout(url, { ...options, headers }, API_TIMEOUT_MS);
+  const rawText = await res.text();
+
+  let body;
+  try {
+    body = JSON.parse(rawText);
+  } catch {
+    const preview = rawText.replace(/\s+/g, ' ').slice(0, 120);
+    throw new Error(`Invalid JSON from API (HTTP ${res.status}): ${preview || 'empty response'}`);
+  }
 
   if (body.code !== 200) {
     logWarn('API', `Response code ${body.code}: ${body.msg || 'unknown'}`);
@@ -101,35 +273,58 @@ async function apiFetch(endpoint, options = {}) {
   return body;
 }
 
-function sanitizeFilename(name) {
-  return name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
-}
-
 // ========== Routes ==========
 
 // Generate music
 app.post('/api/generate', async (req, res) => {
   try {
-    const { prompt, customMode, instrumental, model, title, style } = req.body;
+    const { prompt, customMode, instrumental, model, title, style, negativeTags } = req.body || {};
+    const isCustom = Boolean(customMode);
+    const isInstrumental = instrumental !== undefined ? Boolean(instrumental) : true;
+    const cleanPrompt = typeof prompt === 'string' ? prompt.trim() : '';
+    const cleanTitle = typeof title === 'string' ? title.trim() : '';
+    const cleanStyle = typeof style === 'string' ? style.trim() : '';
 
-    logMusic('Generate', `Model: ${C.bold}${model || 'V5_5'}${C.reset} | Prompt: "${(prompt || '').slice(0, 50)}..."`);
+    if (isCustom) {
+      if (!cleanStyle) {
+        return res.status(400).json({ success: false, error: 'Style is required in Custom Mode' });
+      }
+      if (!isInstrumental && !cleanPrompt) {
+        return res.status(400).json({ success: false, error: 'Lyrics / prompt is required for vocal tracks in Custom Mode' });
+      }
+    } else if (!cleanPrompt) {
+      return res.status(400).json({ success: false, error: 'Prompt is required' });
+    }
+
+    const modeTag = isCustom ? `${C.magenta}Custom${C.reset}` : `${C.cyan}Simple${C.reset}`;
+    const summaryText = isCustom
+      ? `Title: "${cleanTitle || 'Auto'}" | Style: "${cleanStyle.slice(0, 40)}"`
+      : `Prompt: "${cleanPrompt.slice(0, 50)}${cleanPrompt.length > 50 ? '...' : ''}"`;
+
+    logMusic(
+      'Generate',
+      `Mode: ${modeTag} | Model: ${C.bold}${model || 'V5_5'}${C.reset} | Instrumental: ${isInstrumental ? C.green + 'Yes' : C.yellow + 'No'}${C.reset} | ${summaryText}`
+    );
 
     const payload = {
-      prompt: prompt || '',
-      customMode: customMode || false,
-      instrumental: instrumental || false,
+      prompt: cleanPrompt,
+      customMode: isCustom,
+      instrumental: isInstrumental,
       model: model || 'V5_5',
       callBackUrl: 'https://example.com/callback',
     };
-    if (title) payload.title = title;
-    if (style) payload.style = style;
+    if (cleanTitle) payload.title = cleanTitle;
+    if (cleanStyle) payload.style = cleanStyle;
+    if (typeof negativeTags === 'string' && negativeTags.trim()) {
+      payload.negativeTags = negativeTags.trim();
+    }
 
     const result = await apiFetch('/generate', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
 
-    if (result.code === 200) {
+    if (result.code === 200 && result.data?.taskId) {
       logSuccess('Generate', `Task created: ${C.bold}${result.data.taskId}${C.reset}`);
       return res.json({ success: true, taskId: result.data.taskId });
     }
@@ -144,7 +339,8 @@ app.post('/api/generate', async (req, res) => {
 // Check task status
 app.get('/api/status/:taskId', async (req, res) => {
   try {
-    const result = await apiFetch(`/generate/record-info?taskId=${req.params.taskId}`, {
+    const taskId = encodeURIComponent(req.params.taskId);
+    const result = await apiFetch(`/generate/record-info?taskId=${taskId}`, {
       method: 'GET',
     });
 
@@ -161,7 +357,8 @@ app.get('/api/status/:taskId', async (req, res) => {
       // Log task-level info on status change
       if (statusFlag === 'SUCCESS' || statusFlag === 'FIRST_SUCCESS') {
         logSuccess('Status', `Task ${req.params.taskId.slice(0, 12)}... → ${C.bold}${statusFlag}${C.reset}`);
-        logInfo('Status', `Type: ${C.bold}${taskType}${C.reset} | Model: ${C.bold}${parsedParam.model || 'N/A'}${C.reset}`);
+        const instrStr = parsedParam.instrumental !== undefined ? ` | Instrumental: ${C.bold}${parsedParam.instrumental ? 'Yes' : 'No'}${C.reset}` : '';
+        logInfo('Status', `Type: ${C.bold}${taskType}${C.reset} | Model: ${C.bold}${parsedParam.model || 'N/A'}${C.reset}${instrStr}`);
 
         if (sunoData && sunoData.length > 0) {
           logInfo('Status', `Tracks: ${C.bold}${sunoData.length}${C.reset}`);
@@ -231,7 +428,7 @@ app.get('/api/status/:taskId', async (req, res) => {
 // Initiate WAV conversion
 app.post('/api/wav/generate', async (req, res) => {
   try {
-    const { taskId, audioId } = req.body;
+    const { taskId, audioId } = req.body || {};
     if (!taskId && !audioId) {
       return res.status(400).json({ success: false, error: 'Missing taskId or audioId' });
     }
@@ -264,7 +461,8 @@ app.post('/api/wav/generate', async (req, res) => {
 // Check WAV conversion status
 app.get('/api/wav/status/:taskId', async (req, res) => {
   try {
-    const result = await apiFetch(`/wav/record-info?taskId=${req.params.taskId}`, {
+    const taskId = encodeURIComponent(req.params.taskId);
+    const result = await apiFetch(`/wav/record-info?taskId=${taskId}`, {
       method: 'GET',
     });
 
@@ -304,60 +502,196 @@ app.get('/api/balance', async (req, res) => {
   }
 });
 
-// Download / proxy audio to avoid CORS
+// Proxy audio with streaming + HTTP Range support (avoids CORS & RAM spikes)
 app.get('/api/proxy-audio', async (req, res) => {
   try {
-    const { url } = req.query;
-    if (!url) return res.status(400).send('Missing url parameter');
+    const { url, download, filename } = req.query;
+    const check = validateExternalUrl(url);
+    if (!check.valid) {
+      return res.status(400).send(check.error);
+    }
 
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`Upstream ${response.status}`);
+    const upstreamHeaders = {};
+    if (req.headers.range) {
+      upstreamHeaders.Range = req.headers.range;
+    }
 
-    // Detect content type — prefer WAV when applicable
+    const response = await fetchWithTimeout(check.url, { headers: upstreamHeaders }, DOWNLOAD_TIMEOUT_MS);
+    if (!response.ok && response.status !== 206) {
+      throw new Error(`Upstream ${response.status}`);
+    }
+
     const upstreamType = response.headers.get('content-type') || '';
-    const isWav = url.includes('.wav') || upstreamType.includes('wav');
+    const isWav = check.url.toLowerCase().includes('.wav') || upstreamType.includes('wav');
+    res.status(response.status);
     res.setHeader('Content-Type', isWav ? 'audio/wav' : (upstreamType || 'audio/mpeg'));
-    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Accept-Ranges', response.headers.get('accept-ranges') || 'bytes');
 
-    const arrayBuffer = await response.arrayBuffer();
-    res.send(Buffer.from(arrayBuffer));
+    const contentLength = response.headers.get('content-length');
+    if (contentLength) res.setHeader('Content-Length', contentLength);
+    const contentRange = response.headers.get('content-range');
+    if (contentRange) res.setHeader('Content-Range', contentRange);
+
+    if (download === '1') {
+      const ext = isWav ? '.wav' : '.mp3';
+      const safeDownloadName = sanitizeFilename(filename || 'track') + ext;
+      res.setHeader('Content-Disposition', `attachment; filename="${safeDownloadName}"`);
+    }
+
+    const nodeStream = toNodeReadable(response.body);
+    if (nodeStream) {
+      req.on('close', () => {
+        if (!res.writableEnded) nodeStream.destroy();
+      });
+      nodeStream.on('error', (err) => {
+        if (!res.headersSent) res.status(502).send('Stream error');
+        else res.end();
+        logWarn('Proxy', `Stream interrupted: ${err.message}`);
+      });
+      nodeStream.pipe(res);
+    } else {
+      const arrayBuffer = await response.arrayBuffer();
+      res.send(Buffer.from(arrayBuffer));
+    }
   } catch (err) {
     logError('Proxy', err.message);
-    res.status(500).send('Proxy error');
+    if (!res.headersSent) res.status(500).send('Proxy error');
   }
 });
 
-// Save track to done/ folder
-app.post('/api/save-track', async (req, res) => {
+// Serve saved local audio from done/ (native Range support & fast seeking)
+app.get('/api/local-audio/:filename', async (req, res) => {
   try {
-    const { url, title, id, format, version } = req.body;
-    if (!url) return res.status(400).json({ success: false, error: 'Missing url' });
-
-    const safeName = sanitizeFilename(title || 'track');
-    const ver = version || 'V1';
-    const ext = (format === 'wav' || url.includes('.wav')) ? '.wav' : '.mp3';
-    const filename = `${safeName}_${ver}${ext}`;
-    const filepath = path.join(DONE_DIR, filename);
-
-    // Check if already saved
-    if (fs.existsSync(filepath)) {
-      logInfo('Save', `Already exists: ${filename}`);
-      return res.json({ success: true, filename, alreadyExists: true });
+    const resolved = resolveDoneFile(req.params.filename);
+    if (!resolved) {
+      return res.status(400).send('Invalid filename');
     }
 
-    logSave('Save', `Downloading ${C.bold}${ext.toUpperCase()}${C.reset}: ${url.slice(0, 60)}...`);
+    try {
+      await fsp.access(resolved.filepath);
+    } catch {
+      return res.status(404).send('Track not found');
+    }
 
-    const response = await fetch(url);
+    if (req.query.download === '1') {
+      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(resolved.filename)}"; filename*=UTF-8''${encodeURIComponent(resolved.filename)}`);
+    }
+
+    return res.sendFile(resolved.filepath);
+  } catch (err) {
+    logError('LocalAudio', err.message);
+    if (!res.headersSent) res.status(500).send('Failed to serve audio');
+  }
+});
+
+// Save track to done/ folder (atomic streamed write + collision protection + metadata)
+app.post('/api/save-track', async (req, res) => {
+  let partPath = null;
+  try {
+    const {
+      url,
+      title,
+      id,
+      taskId,
+      format,
+      version,
+      prompt,
+      style,
+      lyrics,
+      duration,
+      imageUrl,
+      model,
+      instrumental,
+    } = req.body || {};
+
+    const check = validateExternalUrl(url);
+    if (!check.valid) {
+      return res.status(400).json({ success: false, error: check.error });
+    }
+
+    const safeName = sanitizeFilename(title || 'track');
+    const ver = sanitizeFilename(version || 'V1').replace(/\s+/g, '');
+    const ext = (format === 'wav' || check.url.toLowerCase().includes('.wav')) ? '.wav' : '.mp3';
+    const actualFormat = ext === '.wav' ? 'wav' : 'mp3';
+
+    // Deduplicate only if exact same audioId + format already saved on disk
+    if (id) {
+      const existingLib = await readLibrary();
+      const dup = existingLib.find(item => item.audioId === id && item.format === actualFormat);
+      if (dup && dup.filename) {
+        const dupResolved = resolveDoneFile(dup.filename);
+        if (dupResolved) {
+          try {
+            const stat = await fsp.stat(dupResolved.filepath);
+            logInfo('Save', `Already saved (same audioId): ${dup.filename}`);
+            return res.json({
+              success: true,
+              filename: dup.filename,
+              sizeMB: (stat.size / (1024 * 1024)).toFixed(2),
+              alreadyExists: true,
+            });
+          } catch {
+            // File was removed from disk, proceed with re-saving
+          }
+        }
+      }
+    }
+
+    const filename = await getUniqueFilename(safeName, ver, ext);
+    const filepath = path.join(DONE_DIR, filename);
+    partPath = `${filepath}.${Date.now()}.part`;
+
+    logSave('Save', `Downloading ${C.bold}${ext.toUpperCase()}${C.reset}: ${check.url.slice(0, 60)}...`);
+
+    const response = await fetchWithTimeout(check.url, {}, DOWNLOAD_TIMEOUT_MS);
     if (!response.ok) throw new Error(`Download failed: ${response.status}`);
 
-    const arrayBuffer = await response.arrayBuffer();
-    fs.writeFileSync(filepath, Buffer.from(arrayBuffer));
+    const nodeStream = toNodeReadable(response.body);
+    if (nodeStream) {
+      await pipeline(nodeStream, fs.createWriteStream(partPath));
+    } else {
+      const arrayBuffer = await response.arrayBuffer();
+      await fsp.writeFile(partPath, Buffer.from(arrayBuffer));
+    }
 
-    const sizeMB = (arrayBuffer.byteLength / (1024 * 1024)).toFixed(2);
+    await fsp.rename(partPath, filepath);
+    partPath = null;
+
+    const stat = await fsp.stat(filepath);
+    const sizeMB = (stat.size / (1024 * 1024)).toFixed(2);
     logSuccess('Save', `${C.bold}${filename}${C.reset} (${sizeMB} MB)`);
 
-    return res.json({ success: true, filename, sizeMB });
+    // Persist metadata to done/library.json
+    const metaEntry = {
+      audioId: id || null,
+      taskId: taskId || null,
+      filename,
+      title: (title || safeName).trim(),
+      prompt: prompt || '',
+      style: style || '',
+      lyrics: lyrics || '',
+      duration: typeof duration === 'number' ? duration : null,
+      imageUrl: imageUrl || null,
+      model: model || null,
+      instrumental: instrumental !== undefined ? Boolean(instrumental) : true,
+      format: actualFormat,
+      version: ver,
+      size: stat.size,
+      sizeMB,
+      createdAt: new Date().toISOString(),
+    };
+
+    await updateLibrary((entries) => {
+      const filtered = entries.filter(e => e.filename !== filename);
+      filtered.unshift(metaEntry);
+      return filtered;
+    });
+
+    return res.json({ success: true, filename, sizeMB, format: actualFormat });
   } catch (err) {
+    if (partPath) {
+      fsp.unlink(partPath).catch(() => {});
+    }
     logError('Save', err.message);
     return res.status(500).json({ success: false, error: err.message });
   }
@@ -368,19 +702,79 @@ app.get('/api/version', (req, res) => {
   res.json({ version: pkg.version });
 });
 
-// List saved tracks in done/ folder
-app.get('/api/saved-tracks', (req, res) => {
+// List saved tracks in done/ folder (enriched with library.json metadata)
+app.get('/api/saved-tracks', async (req, res) => {
   try {
-    const files = fs.readdirSync(DONE_DIR)
-      .filter(f => f.endsWith('.wav') || f.endsWith('.mp3'))
-      .map(f => ({
-        filename: f,
-        size: fs.statSync(path.join(DONE_DIR, f)).size,
-        modified: fs.statSync(path.join(DONE_DIR, f)).mtime,
-      }));
-    return res.json({ success: true, files });
+    const [dirFiles, library] = await Promise.all([
+      fsp.readdir(DONE_DIR),
+      readLibrary(),
+    ]);
+
+    const metaMap = new Map(library.map(entry => [entry.filename, entry]));
+    const audioFiles = dirFiles.filter(f => /\.(wav|mp3)$/i.test(f));
+
+    const items = await Promise.all(
+      audioFiles.map(async (filename) => {
+        const filepath = path.join(DONE_DIR, filename);
+        const stat = await fsp.stat(filepath);
+        const meta = metaMap.get(filename) || {};
+        const ext = path.extname(filename).toLowerCase();
+        const inferredTitle = filename
+          .replace(/\.(wav|mp3)$/i, '')
+          .replace(/_V\d+( \(\d+\))?$/i, '');
+
+        return {
+          filename,
+          title: meta.title || inferredTitle,
+          prompt: meta.prompt || '',
+          style: meta.style || '',
+          lyrics: meta.lyrics || '',
+          duration: meta.duration || null,
+          imageUrl: meta.imageUrl || null,
+          model: meta.model || null,
+          instrumental: meta.instrumental !== undefined ? meta.instrumental : null,
+          format: meta.format || (ext === '.wav' ? 'wav' : 'mp3'),
+          version: meta.version || null,
+          size: stat.size,
+          sizeMB: (stat.size / (1024 * 1024)).toFixed(2),
+          modified: stat.mtime.toISOString(),
+          createdAt: meta.createdAt || stat.mtime.toISOString(),
+          audioId: meta.audioId || null,
+        };
+      })
+    );
+
+    items.sort((a, b) => new Date(b.modified) - new Date(a.modified));
+    return res.json({ success: true, files: items });
   } catch (err) {
+    logError('SavedTracks', err.message);
     return res.json({ success: true, files: [] });
+  }
+});
+
+// Delete a saved track from done/
+app.delete('/api/saved-tracks/:filename', async (req, res) => {
+  try {
+    const resolved = resolveDoneFile(req.params.filename);
+    if (!resolved) {
+      return res.status(400).json({ success: false, error: 'Invalid filename' });
+    }
+
+    try {
+      await fsp.unlink(resolved.filepath);
+    } catch (err) {
+      if (err.code === 'ENOENT') {
+        return res.status(404).json({ success: false, error: 'File not found' });
+      }
+      throw err;
+    }
+
+    await updateLibrary(entries => entries.filter(e => e.filename !== resolved.filename));
+    logWarn('Delete', `Removed saved track: ${C.bold}${resolved.filename}${C.reset}`);
+    return res.json({ success: true, filename: resolved.filename });
+  } catch (err) {
+    logError('Delete', err.message);
+    return res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -389,11 +783,12 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
+  const displayHost = HOST === '0.0.0.0' || HOST === '127.0.0.1' ? 'localhost' : HOST;
   drawBox([
     `${C.bold}${C.cyan}\uD83C\uDFB5 Get Music From Suno v${pkg.version}${C.reset}`,
     ``,
-    `${C.green}Server${C.reset}     http://localhost:${PORT}`,
+    `${C.green}Server${C.reset}     http://${displayHost}:${PORT} (${HOST})`,
     `${C.blue}API Base${C.reset}   ${API_BASE}`,
     `${C.yellow}API Key${C.reset}    ${API_KEY ? API_KEY.slice(0, 6) + '••••••' : `${C.red}NOT SET!${C.reset}`}`,
     `${C.magenta}Tracks${C.reset}     ${DONE_DIR}`,
