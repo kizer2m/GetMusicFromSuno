@@ -1,6 +1,6 @@
 # 🎵 Get Music From Suno — AI Music Generator
 
-[![Version](https://img.shields.io/badge/version-1.8.0-purple.svg)](https://github.com/kizer2m/GetMusicFromSuno)
+[![Version](https://img.shields.io/badge/version-1.9.0-purple.svg)](https://github.com/kizer2m/GetMusicFromSuno)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-brightgreen.svg)](https://nodejs.org/)
 [![Suno API](https://img.shields.io/badge/Suno_API-v5.5-blue.svg)](https://sunoapi.org)
@@ -27,7 +27,7 @@
 |---------|-------------|
 | **Text-to-Music & Custom Mode** | Simple text prompt or Custom Mode with Title, Style tags + presets, and custom Lyrics |
 | **Saved Library** | Browse, search, play directly from disk, download, or delete tracks saved in `done/` |
-| **Instrumental Toggle** | Checkbox for pure instrumentals (default) or songs with vocals |
+| **Instrumental & Vocal Toggles** | Choose Instrumental, Male, Female, or both (random per song) — English lyrics by default with vocal timbre matched to the genre |
 | **Suno V5.5 / V5 / V4.5+ / V4.5 All / V4.5 / V4** | Choose from 6 Suno AI model versions |
 | **Model Tooltips** | Hover any model for a description of its capabilities |
 | **WAV + MP3 Download** | Lossless WAV or compressed MP3 — automatic conversion with safe filename collision handling |
@@ -183,6 +183,11 @@ GetMusicFromSuno/
 ---
 
 ## 📋 Changelog
+
+### v1.9.0
+- **Male / Female Vocal Toggles:** Added `Male` and `Female` toggles right beside `Instrumental` with smart coupling (both enabled = random male/female vocal selection per song; one enabled = that vocal; unchecking both re-enables Instrumental)
+- **Style-Matched English Vocals:** Vocal tone, timbre, and singing style are automatically matched to the music genre (Jazz, Pop, Rock, Metal, R&B/Soul, Blues, Hip-Hop, Folk, Electronic, Lo-Fi, Cinematic, Latin, Country, Reggae, Gospel, or auto-matched) with English lyrics by default unless another language is requested
+- **Custom & Simple Mode Support:** Passes native `vocalGender` (`m`/`f`) + enriched style in Custom Mode, and style-matched vocal prompt direction in Simple Mode; saves vocal gender metadata in `done/library.json` and displays it in Track Details modal
 
 ### v1.8.0
 - **Custom Mode:** Switch between Simple and Custom modes with Title, Style/Genre + quick preset chips, and custom Lyrics

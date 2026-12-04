@@ -1,6 +1,6 @@
 /* =============================================
    GET MUSIC — Premium Design System
-   Version: 1.8.0
+   Version: 1.9.0
    ============================================= */
 
 /* ---------- CSS Variables ---------- */
@@ -778,11 +778,11 @@ ul { list-style: none; }
   box-shadow: 0 0 0 2px rgba(244, 63, 94, .22) !important;
 }
 
-/* Options Row (Count & Instrumental) */
+/* Options Row (Count, Instrumental & Vocals) */
 .options-row {
   display: flex;
   align-items: flex-end;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
@@ -917,6 +917,85 @@ ul { list-style: none; }
 .instrumental-toggle.checked .instrumental-text {
   color: var(--text-primary);
   font-weight: 600;
+}
+
+/* Vocal Gender Toggles (Male / Female) */
+.vocal-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vocal-mode-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vocal-mode-hint {
+  font-size: .64rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-accent);
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: rgba(168, 85, 247, .12);
+}
+
+.vocal-group.is-instrumental .vocal-mode-hint {
+  color: var(--text-muted);
+  background: var(--bg-card);
+}
+
+.vocal-toggles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vocal-toggle {
+  padding: 0 13px;
+  gap: 8px;
+  transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast);
+}
+
+.vocal-group.is-instrumental .vocal-toggle {
+  opacity: .55;
+}
+
+.vocal-group.is-instrumental .vocal-toggle:hover {
+  opacity: .95;
+}
+
+.vocal-male:hover .custom-checkbox {
+  border-color: var(--accent-indigo);
+}
+
+.vocal-male.checked {
+  border-color: rgba(99, 102, 241, .45);
+  background: rgba(99, 102, 241, .1);
+}
+
+.vocal-male.checked .custom-checkbox {
+  background: var(--accent-indigo);
+  border-color: var(--accent-indigo);
+  box-shadow: 0 0 10px rgba(99, 102, 241, .35);
+}
+
+.vocal-female:hover .custom-checkbox {
+  border-color: var(--accent-pink);
+}
+
+.vocal-female.checked {
+  border-color: rgba(236, 72, 153, .45);
+  background: rgba(236, 72, 153, .1);
+}
+
+.vocal-female.checked .custom-checkbox {
+  background: var(--accent-pink);
+  border-color: var(--accent-pink);
+  box-shadow: 0 0 10px rgba(236, 72, 153, .35);
 }
 
 /* Model & Format Selectors Row */

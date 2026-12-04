@@ -43,6 +43,7 @@
     volume: 1,
     repeatMode: 'off',          // 'off' | 'all' | 'one'
     customMode: false,
+    lastVocalSelection: { male: true, female: true },
     isGenerating: false,
     completed: 0,
     total: 0,
@@ -110,6 +111,12 @@
     formatSelect: $('#format-select'),
     instrumentalCheck: $('#instrumental-check'),
     instrumentalToggle: $('#instrumental-toggle'),
+    vocalGroup: $('#vocal-group'),
+    vocalModeLabel: $('#vocal-mode-label'),
+    vocalMaleCheck: $('#vocal-male-check'),
+    vocalMaleToggle: $('#vocal-male-toggle'),
+    vocalFemaleCheck: $('#vocal-female-check'),
+    vocalFemaleToggle: $('#vocal-female-toggle'),
     // Progress
     progressCounter: $('#progress-counter'),
     progressBarFill: $('#progress-bar-fill'),
@@ -182,8 +189,39 @@
       if (prefs.format === 'wav' || prefs.format === 'mp3') {
         DOM.formatSelect.value = prefs.format;
       }
+      if (
+        prefs.lastVocalSelection &&
+        typeof prefs.lastVocalSelection.male === 'boolean' &&
+        typeof prefs.lastVocalSelection.female === 'boolean' &&
+        (prefs.lastVocalSelection.male || prefs.lastVocalSelection.female)
+      ) {
+        state.lastVocalSelection = {
+          male: prefs.lastVocalSelection.male,
+          female: prefs.lastVocalSelection.female,
+        };
+      }
       if (typeof prefs.instrumental === 'boolean' && DOM.instrumentalCheck) {
         DOM.instrumentalCheck.checked = prefs.instrumental;
+      }
+      if (DOM.vocalMaleCheck && DOM.vocalFemaleCheck) {
+        if (DOM.instrumentalCheck && DOM.instrumentalCheck.checked) {
+          DOM.vocalMaleCheck.checked = false;
+          DOM.vocalFemaleCheck.checked = false;
+        } else {
+          const savedMale = typeof prefs.vocalMale === 'boolean' ? prefs.vocalMale : state.lastVocalSelection.male;
+          const savedFemale = typeof prefs.vocalFemale === 'boolean' ? prefs.vocalFemale : state.lastVocalSelection.female;
+          if (!savedMale && !savedFemale) {
+            DOM.vocalMaleCheck.checked = true;
+            DOM.vocalFemaleCheck.checked = true;
+          } else {
+            DOM.vocalMaleCheck.checked = savedMale;
+            DOM.vocalFemaleCheck.checked = savedFemale;
+          }
+          state.lastVocalSelection = {
+            male: DOM.vocalMaleCheck.checked,
+            female: DOM.vocalFemaleCheck.checked,
+          };
+        }
       }
       if (typeof prefs.customMode === 'boolean') {
         state.customMode = prefs.customMode;
@@ -210,6 +248,9 @@
         model: DOM.modelSelect.value,
         format: DOM.formatSelect.value,
         instrumental: DOM.instrumentalCheck ? DOM.instrumentalCheck.checked : true,
+        vocalMale: DOM.vocalMaleCheck ? DOM.vocalMaleCheck.checked : false,
+        vocalFemale: DOM.vocalFemaleCheck ? DOM.vocalFemaleCheck.checked : false,
+        lastVocalSelection: state.lastVocalSelection,
         customMode: state.customMode,
         songCount: Math.max(1, Math.min(20, parseInt(DOM.songCount.value, 10) || 1)),
         volume: state.volume,
@@ -324,6 +365,7 @@
           imageUrl: f.imageUrl || null,
           model: f.model || null,
           instrumental: f.instrumental,
+          vocalGender: f.vocalGender || null,
           format: f.format || 'wav',
           wavStatus: f.format === 'wav' ? 'ready' : 'idle',
           wavReady: f.format === 'wav',
@@ -453,14 +495,49 @@
       savePreferences();
     });
 
-    // Instrumental toggle
+    // Instrumental & Vocal Gender toggles
     if (DOM.instrumentalCheck) {
       DOM.instrumentalCheck.addEventListener('change', () => {
+        if (DOM.instrumentalCheck.checked) {
+          if (DOM.vocalMaleCheck && DOM.vocalFemaleCheck) {
+            if (DOM.vocalMaleCheck.checked || DOM.vocalFemaleCheck.checked) {
+              state.lastVocalSelection = {
+                male: DOM.vocalMaleCheck.checked,
+                female: DOM.vocalFemaleCheck.checked,
+              };
+            }
+            DOM.vocalMaleCheck.checked = false;
+            DOM.vocalFemaleCheck.checked = false;
+          }
+        } else if (DOM.vocalMaleCheck && DOM.vocalFemaleCheck) {
+          const restoreMale = state.lastVocalSelection?.male ?? true;
+          const restoreFemale = state.lastVocalSelection?.female ?? true;
+          DOM.vocalMaleCheck.checked = restoreMale || !restoreFemale;
+          DOM.vocalFemaleCheck.checked = restoreFemale || !restoreMale;
+        }
         updateInstrumentalUI();
         updateModeUI();
         savePreferences();
       });
     }
+
+    const onVocalToggleChange = () => {
+      if (!DOM.vocalMaleCheck || !DOM.vocalFemaleCheck || !DOM.instrumentalCheck) return;
+      const isMale = DOM.vocalMaleCheck.checked;
+      const isFemale = DOM.vocalFemaleCheck.checked;
+      if (isMale || isFemale) {
+        DOM.instrumentalCheck.checked = false;
+        state.lastVocalSelection = { male: isMale, female: isFemale };
+      } else {
+        DOM.instrumentalCheck.checked = true;
+      }
+      updateInstrumentalUI();
+      updateModeUI();
+      savePreferences();
+    };
+
+    if (DOM.vocalMaleCheck) DOM.vocalMaleCheck.addEventListener('change', onVocalToggleChange);
+    if (DOM.vocalFemaleCheck) DOM.vocalFemaleCheck.addEventListener('change', onVocalToggleChange);
 
     // Format change
     DOM.formatSelect.addEventListener('change', savePreferences);
@@ -711,7 +788,24 @@
 
   function updateInstrumentalUI() {
     if (!DOM.instrumentalCheck || !DOM.instrumentalToggle) return;
-    DOM.instrumentalToggle.classList.toggle('checked', DOM.instrumentalCheck.checked);
+    const isInstr = DOM.instrumentalCheck.checked;
+    const isMale = DOM.vocalMaleCheck ? DOM.vocalMaleCheck.checked : false;
+    const isFemale = DOM.vocalFemaleCheck ? DOM.vocalFemaleCheck.checked : false;
+
+    DOM.instrumentalToggle.classList.toggle('checked', isInstr);
+    if (DOM.vocalMaleToggle) DOM.vocalMaleToggle.classList.toggle('checked', !isInstr && isMale);
+    if (DOM.vocalFemaleToggle) DOM.vocalFemaleToggle.classList.toggle('checked', !isInstr && isFemale);
+    if (DOM.vocalGroup) DOM.vocalGroup.classList.toggle('is-instrumental', isInstr);
+
+    if (DOM.vocalModeLabel) {
+      let hint = 'Off';
+      if (!isInstr) {
+        if (isMale && isFemale) hint = 'Random';
+        else if (isMale) hint = 'Male';
+        else if (isFemale) hint = 'Female';
+      }
+      DOM.vocalModeLabel.innerHTML = `Vocals <span class="vocal-mode-hint">${hint}</span>`;
+    }
   }
 
   function shakeField(el) {
@@ -831,6 +925,8 @@
     const style = DOM.styleInput.value.trim();
     const title = DOM.titleInput.value.trim();
     const instrumental = DOM.instrumentalCheck ? DOM.instrumentalCheck.checked : true;
+    const vocalMale = DOM.vocalMaleCheck ? DOM.vocalMaleCheck.checked : false;
+    const vocalFemale = DOM.vocalFemaleCheck ? DOM.vocalFemaleCheck.checked : false;
 
     if (state.customMode) {
       if (!style) {
@@ -878,12 +974,29 @@
       }
 
       try {
+        let songVocalGender = null;
+        let vocalRandom = false;
+        if (!instrumental) {
+          if (vocalMale && vocalFemale) {
+            songVocalGender = Math.random() < 0.5 ? 'm' : 'f';
+            vocalRandom = true;
+          } else if (vocalMale) {
+            songVocalGender = 'm';
+          } else if (vocalFemale) {
+            songVocalGender = 'f';
+          }
+        }
+
         const bodyPayload = {
           prompt,
           customMode: state.customMode,
           model,
           instrumental,
         };
+        if (songVocalGender) {
+          bodyPayload.vocalGender = songVocalGender;
+          bodyPayload.vocalRandom = vocalRandom;
+        }
         if (state.customMode) {
           if (title) bodyPayload.title = title;
           if (style) bodyPayload.style = style;
@@ -921,6 +1034,7 @@
             wavReady: false,
             version: 'V1',
             instrumental,
+            vocalGender: json.vocalGender || songVocalGender,
             errorMsg: null,
           };
           state.tracks.push(track);
@@ -929,7 +1043,10 @@
           if (state.activeTab === 'session') {
             appendTrackRow(track, state.tracks.length - 1, 'session');
           }
-          setStatus(`Queued ${i + 1}/${count}...`);
+          const vocalSuffix = songVocalGender
+            ? ` (${songVocalGender === 'm' ? 'Male' : 'Female'}${vocalRandom ? ' · random' : ''})`
+            : '';
+          setStatus(`Queued ${i + 1}/${count}${vocalSuffix}...`);
         } else {
           failedQueueCount++;
           const errMsg = json.error || 'Unknown error';
@@ -1049,6 +1166,7 @@
                       wavReady: false,
                       version: `V${si + 1}`,
                       instrumental: mainTrack.instrumental,
+                      vocalGender: mainTrack.vocalGender || null,
                       errorMsg: null,
                     };
                     state.tracks.push(extraTrack);
@@ -1204,6 +1322,7 @@
           imageUrl: track.imageUrl,
           model: track.model,
           instrumental: track.instrumental,
+          vocalGender: track.vocalGender || null,
         }),
       });
       const json = await res.json();
@@ -1628,8 +1747,26 @@
     }
     if (typeof track.instrumental === 'boolean' && DOM.instrumentalCheck) {
       DOM.instrumentalCheck.checked = track.instrumental;
+      if (DOM.vocalMaleCheck && DOM.vocalFemaleCheck) {
+        if (track.instrumental) {
+          DOM.vocalMaleCheck.checked = false;
+          DOM.vocalFemaleCheck.checked = false;
+        } else if (track.vocalGender === 'm') {
+          DOM.vocalMaleCheck.checked = true;
+          DOM.vocalFemaleCheck.checked = false;
+          state.lastVocalSelection = { male: true, female: false };
+        } else if (track.vocalGender === 'f') {
+          DOM.vocalMaleCheck.checked = false;
+          DOM.vocalFemaleCheck.checked = true;
+          state.lastVocalSelection = { male: false, female: true };
+        } else {
+          DOM.vocalMaleCheck.checked = state.lastVocalSelection.male;
+          DOM.vocalFemaleCheck.checked = state.lastVocalSelection.female;
+        }
+      }
       updateInstrumentalUI();
       updateModeUI();
+      savePreferences();
     }
     if (track.model) selectModelByValue(track.model, true);
     syncStyleChipsUI();
@@ -1712,7 +1849,11 @@
     if (track.duration) badges.push(formatTime(track.duration));
     if (track.sizeMB) badges.push(`${track.sizeMB} MB`);
     if (track.instrumental === true) badges.push('Instrumental');
-    if (track.instrumental === false) badges.push('Vocals');
+    if (track.instrumental === false) {
+      if (track.vocalGender === 'm') badges.push('Male Vocals');
+      else if (track.vocalGender === 'f') badges.push('Female Vocals');
+      else badges.push('Vocals');
+    }
     DOM.modalBadges.innerHTML = badges
       .map(b => `<span class="modal-badge">${escapeHTML(b)}</span>`)
       .join('');

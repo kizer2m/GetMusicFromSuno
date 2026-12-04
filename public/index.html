@@ -186,7 +186,7 @@
           ></textarea>
         </div>
 
-        <!-- Options row: Song count & Instrumental -->
+        <!-- Options row: Song count, Instrumental & Vocal Gender -->
         <div class="options-row">
           <div class="count-group">
             <label class="field-label" for="song-count">Number of Songs</label>
@@ -207,6 +207,31 @@
               </span>
               <span class="instrumental-text">Instrumental</span>
             </label>
+          </div>
+
+          <div class="vocal-group is-instrumental" id="vocal-group">
+            <span class="field-label vocal-mode-label" id="vocal-mode-label">Vocals</span>
+            <div class="vocal-toggles">
+              <label class="instrumental-toggle vocal-toggle vocal-male" id="vocal-male-toggle" for="vocal-male-check" title="Male vocals (English by default, tone & timbre matched to music style). Enable both Male & Female for random selection.">
+                <input type="checkbox" id="vocal-male-check" class="instrumental-input">
+                <span class="custom-checkbox">
+                  <svg class="check-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                </span>
+                <span class="instrumental-text">Male</span>
+              </label>
+
+              <label class="instrumental-toggle vocal-toggle vocal-female" id="vocal-female-toggle" for="vocal-female-check" title="Female vocals (English by default, tone & timbre matched to music style). Enable both Male & Female for random selection.">
+                <input type="checkbox" id="vocal-female-check" class="instrumental-input">
+                <span class="custom-checkbox">
+                  <svg class="check-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                </span>
+                <span class="instrumental-text">Female</span>
+              </label>
+            </div>
           </div>
         </div>
 

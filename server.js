@@ -273,12 +273,152 @@ async function apiFetch(endpoint, options = {}) {
   return body;
 }
 
+// ========== Vocal Direction & Style Matching ==========
+const VOCAL_STYLE_PROFILES = [
+  {
+    label: 'Jazz',
+    match: /\b(jazz|swing|bossa|lounge|bebop|crooner)\b|джаз|свинг|босса|лаунж/i,
+    m: 'smooth warm jazzy male crooner vocals, rich velvety timbre',
+    f: 'smooth warm jazzy female vocals, velvety smoky timbre',
+  },
+  {
+    label: 'Metal',
+    match: /\b(metal|hardcore|djent|thrash|deathcore|metalcore)\b|метал|хардкор/i,
+    m: 'intense heavy metal male vocals, commanding gritty timbre',
+    f: 'intense fierce metal female vocals, soaring powerful timbre',
+  },
+  {
+    label: 'Rock',
+    match: /\b(rock|grunge|punk|alt-rock|alternative|garage|post-punk|britpop)\b|рок|гранж|панк/i,
+    m: 'powerful gritty rock male vocals, expressive raspy timbre',
+    f: 'powerful edgy rock female vocals, expressive raspy timbre',
+  },
+  {
+    label: 'Hip-Hop',
+    match: /\b(hip-hop|hip hop|rap|trap|drill|boom bap)\b|хип-хоп|рэп|трэп/i,
+    m: 'confident rhythmic male hip-hop vocals, crisp vocal delivery',
+    f: 'confident rhythmic female hip-hop vocals, crisp vocal delivery',
+  },
+  {
+    label: 'R&B / Soul',
+    match: /\b(r&b|rnb|soul|funk|motown|neo-soul|groove)\b|соул|фанк|рнб/i,
+    m: 'soulful R&B male vocals, silky smooth expressive timbre',
+    f: 'soulful R&B female vocals, rich warm expressive timbre',
+  },
+  {
+    label: 'Blues',
+    match: /\b(blues)\b|блюз/i,
+    m: 'soulful gritty blues male vocals, deep weathered timbre',
+    f: 'soulful gritty blues female vocals, rich smoky timbre',
+  },
+  {
+    label: 'Pop',
+    match: /\b(pop|disco|synthpop|electropop|dance)\b|поп|диско/i,
+    m: 'crisp modern pop male vocals, clear melodic tone',
+    f: 'crisp modern pop female vocals, bright melodic tone',
+  },
+  {
+    label: 'Country',
+    match: /\b(country|americana|bluegrass|western)\b|кантри/i,
+    m: 'warm country male vocals, natural storytelling timbre',
+    f: 'warm country female vocals, bright heartfelt timbre',
+  },
+  {
+    label: 'Folk / Acoustic',
+    match: /\b(folk|acoustic|indie|singer-songwriter|ballad)\b|фолк|акустик|инди|баллад/i,
+    m: 'intimate acoustic male vocals, warm natural timbre',
+    f: 'intimate acoustic female vocals, soft airy natural timbre',
+  },
+  {
+    label: 'Electronic',
+    match: /\b(edm|house|techno|trance|dubstep|dnb|drum and bass|electronic|synthwave|cyberpunk|retrowave|vaporwave|electro)\b|электро|синтвейв|хаус|техно|транс/i,
+    m: 'clean atmospheric electronic male vocals, polished modern tone',
+    f: 'ethereal soaring electronic female vocals, crisp polished tone',
+  },
+  {
+    label: 'Cinematic / Classical',
+    match: /\b(classical|cinematic|orchestral|opera|epic|symphonic|soundtrack)\b|классик|оркестр|эпич|опер/i,
+    m: 'rich resonant cinematic male vocals, expressive dramatic timbre',
+    f: 'soaring crystalline cinematic female vocals, expressive lyrical timbre',
+  },
+  {
+    label: 'Reggae',
+    match: /\b(reggae|ska|dub|dancehall)\b|регги/i,
+    m: 'laid-back warm reggae male vocals, rhythmic melodic tone',
+    f: 'laid-back warm reggae female vocals, smooth rhythmic tone',
+  },
+  {
+    label: 'Latin',
+    match: /\b(latin|salsa|reggaeton|bachata|flamenco|samba)\b|латин|сальса|фламенко/i,
+    m: 'passionate rhythmic latin male vocals, warm expressive tone',
+    f: 'passionate rhythmic latin female vocals, bright expressive tone',
+  },
+  {
+    label: 'Gospel',
+    match: /\b(gospel|choir|worship)\b|госпел|хор/i,
+    m: 'powerful soulful gospel male vocals, rich uplifting timbre',
+    f: 'powerful soulful gospel female vocals, soaring uplifting timbre',
+  },
+  {
+    label: 'Lo-Fi / Chill',
+    match: /\b(lo-fi|lofi|chill|ambient|downtempo|dream|cozy|fireplace|sleep|relax)\b|лоу-фай|лоуфай|чилл|эмбиент|уют/i,
+    m: 'soft mellow male vocals, gentle warm relaxed timbre',
+    f: 'soft dreamy female vocals, gentle airy warm timbre',
+  },
+];
+
+const NON_ENGLISH_LANG_RE = /\b(russian|spanish|french|german|italian|japanese|korean|chinese|mandarin|portuguese|ukrainian|arabic|hindi|turkish|polish|swedish|dutch)\b|русск|украинск|испанск|французск|немецк|итальянск|японск|корейск|китайск/i;
+const ENGLISH_MENTION_RE = /\benglish\b|английск/i;
+
+function resolveVocalGender(raw) {
+  if (typeof raw !== 'string') return null;
+  const val = raw.trim().toLowerCase();
+  if (val === 'm' || val === 'male') return 'm';
+  if (val === 'f' || val === 'female') return 'f';
+  if (val === 'random' || val === 'both') return Math.random() < 0.5 ? 'm' : 'f';
+  return null;
+}
+
+function buildVocalDirection(styleSourceText, gender) {
+  const text = String(styleSourceText || '');
+  const matched = VOCAL_STYLE_PROFILES.find(p => p.match.test(text));
+  const voiceDesc = matched
+    ? matched[gender]
+    : (gender === 'm'
+      ? 'expressive male vocals with tone and timbre matched to the music style'
+      : 'expressive female vocals with tone and timbre matched to the music style');
+
+  const parts = [voiceDesc];
+  if (!NON_ENGLISH_LANG_RE.test(text) && !ENGLISH_MENTION_RE.test(text)) {
+    parts.push('English lyrics');
+  }
+
+  return {
+    profileLabel: matched ? matched.label : 'Auto-matched',
+    direction: parts.join(', '),
+  };
+}
+
+function appendVocalDirection(baseText, direction, maxLen) {
+  const cleanBase = String(baseText || '').replace(/[,\s]+$/g, '').trim();
+  if (!direction) return cleanBase;
+  if (!cleanBase) return direction.slice(0, maxLen);
+
+  const separator = /[.!?]$/.test(cleanBase) ? ' ' : ', ';
+  const combined = `${cleanBase}${separator}${direction}`;
+  if (combined.length <= maxLen) return combined;
+
+  const allowedBaseLen = Math.max(0, maxLen - direction.length - separator.length);
+  if (allowedBaseLen === 0) return direction.slice(0, maxLen);
+  return `${cleanBase.slice(0, allowedBaseLen).replace(/[,\s]+$/g, '')}${separator}${direction}`;
+}
+
 // ========== Routes ==========
 
 // Generate music
 app.post('/api/generate', async (req, res) => {
   try {
-    const { prompt, customMode, instrumental, model, title, style, negativeTags } = req.body || {};
+    const { prompt, customMode, instrumental, model, title, style, negativeTags, vocalGender, vocalRandom } = req.body || {};
     const isCustom = Boolean(customMode);
     const isInstrumental = instrumental !== undefined ? Boolean(instrumental) : true;
     const cleanPrompt = typeof prompt === 'string' ? prompt.trim() : '';
@@ -296,25 +436,47 @@ app.post('/api/generate', async (req, res) => {
       return res.status(400).json({ success: false, error: 'Prompt is required' });
     }
 
+    const resolvedGender = !isInstrumental ? resolveVocalGender(vocalGender) : null;
+    let finalPrompt = cleanPrompt;
+    let finalStyle = cleanStyle;
+    let vocalLogStr = '';
+
+    if (!isInstrumental && resolvedGender) {
+      const styleSource = isCustom ? cleanStyle : cleanPrompt;
+      const { profileLabel, direction } = buildVocalDirection(styleSource, resolvedGender);
+      const genderLabel = resolvedGender === 'm' ? 'Male' : 'Female';
+      const randomTag = vocalRandom ? ' (random)' : '';
+      vocalLogStr = ` | Vocal: ${resolvedGender === 'm' ? C.blue : C.magenta}${genderLabel}${randomTag}${C.reset} [${profileLabel}]`;
+
+      if (isCustom) {
+        finalStyle = appendVocalDirection(cleanStyle, direction, 950);
+      } else {
+        finalPrompt = appendVocalDirection(cleanPrompt, direction, 490);
+      }
+    }
+
     const modeTag = isCustom ? `${C.magenta}Custom${C.reset}` : `${C.cyan}Simple${C.reset}`;
     const summaryText = isCustom
-      ? `Title: "${cleanTitle || 'Auto'}" | Style: "${cleanStyle.slice(0, 40)}"`
-      : `Prompt: "${cleanPrompt.slice(0, 50)}${cleanPrompt.length > 50 ? '...' : ''}"`;
+      ? `Title: "${cleanTitle || 'Auto'}" | Style: "${finalStyle.slice(0, 50)}"`
+      : `Prompt: "${finalPrompt.slice(0, 60)}${finalPrompt.length > 60 ? '...' : ''}"`;
 
     logMusic(
       'Generate',
-      `Mode: ${modeTag} | Model: ${C.bold}${model || 'V5_5'}${C.reset} | Instrumental: ${isInstrumental ? C.green + 'Yes' : C.yellow + 'No'}${C.reset} | ${summaryText}`
+      `Mode: ${modeTag} | Model: ${C.bold}${model || 'V5_5'}${C.reset} | Instrumental: ${isInstrumental ? C.green + 'Yes' : C.yellow + 'No'}${C.reset}${vocalLogStr} | ${summaryText}`
     );
 
     const payload = {
-      prompt: cleanPrompt,
+      prompt: finalPrompt,
       customMode: isCustom,
       instrumental: isInstrumental,
       model: model || 'V5_5',
       callBackUrl: 'https://example.com/callback',
     };
     if (cleanTitle) payload.title = cleanTitle;
-    if (cleanStyle) payload.style = cleanStyle;
+    if (finalStyle) payload.style = finalStyle;
+    if (isCustom && resolvedGender) {
+      payload.vocalGender = resolvedGender;
+    }
     if (typeof negativeTags === 'string' && negativeTags.trim()) {
       payload.negativeTags = negativeTags.trim();
     }
@@ -326,7 +488,7 @@ app.post('/api/generate', async (req, res) => {
 
     if (result.code === 200 && result.data?.taskId) {
       logSuccess('Generate', `Task created: ${C.bold}${result.data.taskId}${C.reset}`);
-      return res.json({ success: true, taskId: result.data.taskId });
+      return res.json({ success: true, taskId: result.data.taskId, vocalGender: resolvedGender });
     }
     logError('Generate', result.msg || 'Generation failed');
     return res.status(400).json({ success: false, error: result.msg || 'Generation failed' });
@@ -602,6 +764,7 @@ app.post('/api/save-track', async (req, res) => {
       imageUrl,
       model,
       instrumental,
+      vocalGender,
     } = req.body || {};
 
     const check = validateExternalUrl(url);
@@ -674,6 +837,7 @@ app.post('/api/save-track', async (req, res) => {
       imageUrl: imageUrl || null,
       model: model || null,
       instrumental: instrumental !== undefined ? Boolean(instrumental) : true,
+      vocalGender: (vocalGender === 'm' || vocalGender === 'f') ? vocalGender : null,
       format: actualFormat,
       version: ver,
       size: stat.size,
@@ -733,6 +897,7 @@ app.get('/api/saved-tracks', async (req, res) => {
           imageUrl: meta.imageUrl || null,
           model: meta.model || null,
           instrumental: meta.instrumental !== undefined ? meta.instrumental : null,
+          vocalGender: meta.vocalGender || null,
           format: meta.format || (ext === '.wav' ? 'wav' : 'mp3'),
           version: meta.version || null,
           size: stat.size,
