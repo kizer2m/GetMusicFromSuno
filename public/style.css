@@ -1,6 +1,6 @@
 /* =============================================
    GET MUSIC — Premium Design System
-   Version: 1.9.0
+   Version: 1.10.0
    ============================================= */
 
 /* ---------- CSS Variables ---------- */
@@ -1117,6 +1117,8 @@ ul { list-style: none; }
   top: calc(100% + 4px);
   left: 0;
   right: 0;
+  max-height: 320px;
+  overflow-y: auto;
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1136,9 +1138,32 @@ ul { list-style: none; }
   transform: translateY(0);
 }
 
+.model-dropdown-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 4px;
+  margin-top: 2px;
+  font-size: .65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--text-muted);
+  user-select: none;
+  pointer-events: none;
+}
+.model-dropdown-divider::before,
+.model-dropdown-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
 .model-dropdown-item {
   display: flex;
   align-items: center;
+  gap: 8px;
   padding: 9px 12px;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -1148,8 +1173,12 @@ ul { list-style: none; }
   transition: background var(--transition-fast), color var(--transition-fast);
   position: relative;
 }
+.model-dropdown-item.is-legacy {
+  color: var(--text-secondary);
+}
 .model-dropdown-item:hover {
   background: var(--bg-panel-hover);
+  color: var(--text-primary);
 }
 .model-dropdown-item.selected {
   background: var(--gradient-glow);
@@ -1171,6 +1200,28 @@ ul { list-style: none; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.model-item-badge {
+  flex-shrink: 0;
+  font-size: .6rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+}
+
+.model-badge-new {
+  color: var(--text-accent);
+  background: rgba(168, 85, 247, .16);
+  border: 1px solid rgba(168, 85, 247, .3);
+}
+
+.model-badge-legacy {
+  color: var(--text-muted);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
 }
 
 /* ---------- Model Tooltip Popup ---------- */

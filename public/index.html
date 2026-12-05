@@ -157,7 +157,7 @@
               id="style-input"
               class="text-input"
               placeholder="e.g. synthwave, analog bass, atmospheric, 118 bpm"
-              maxlength="200"
+              maxlength="1000"
             >
             <div class="style-chips" id="style-chips">
               <button type="button" class="style-chip" data-tag="Synthwave">Synthwave</button>
@@ -241,30 +241,49 @@
             <label class="field-label">Model</label>
             <div class="model-dropdown-wrapper" id="model-dropdown">
               <button type="button" class="model-dropdown-trigger" id="model-dropdown-trigger">
-                <span class="model-dropdown-value" id="model-dropdown-value">Suno V5.5 — Voice-Customized</span>
+                <span class="model-dropdown-value" id="model-dropdown-value">Suno V6 — Flagship</span>
                 <svg class="model-select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="6 9 12 15 18 9"/>
                 </svg>
               </button>
-              <input type="hidden" id="model-select" value="V5_5">
+              <input type="hidden" id="model-select" value="V6">
               <ul class="model-dropdown-menu" id="model-dropdown-menu">
-                <li class="model-dropdown-item selected" data-value="V5_5" data-tooltip="Unleash Your Voice: Custom Models Tailored to Your Unique Taste.">
+                <li class="model-dropdown-item selected" data-value="V6" data-tooltip="Default flagship model with superior precision, consistency, natural vocals, and studio-grade audio quality.">
+                  <span class="model-item-label">Suno V6 — Flagship</span>
+                  <span class="model-item-badge model-badge-new">NEW</span>
+                </li>
+                <li class="model-dropdown-item" data-value="V6_WILD" data-tooltip="Experimental V6 variant built for bolder arrangements, richer textures, and creative surprises.">
+                  <span class="model-item-label">Suno V6 Wild — Experimental</span>
+                  <span class="model-item-badge model-badge-new">NEW</span>
+                </li>
+                <li class="model-dropdown-item" data-value="V6_MINI" data-tooltip="Lighter, faster V6 model optimized for rapid drafts and quick iterations.">
+                  <span class="model-item-label">Suno V6 Mini — Fast &amp; Light</span>
+                  <span class="model-item-badge model-badge-new">NEW</span>
+                </li>
+                <li class="model-dropdown-divider" role="separator"><span>Legacy Models</span></li>
+                <li class="model-dropdown-item is-legacy" data-value="V5_5" data-tooltip="Legacy model (deprecated in API). Unleash Your Voice: custom voice-tailored generation.">
                   <span class="model-item-label">Suno V5.5 — Voice-Customized</span>
+                  <span class="model-item-badge model-badge-legacy">Legacy</span>
                 </li>
-                <li class="model-dropdown-item" data-value="V5" data-tooltip="Cutting-edge model with enhanced quality and capabilities. Our newest offering for advanced music generation.">
-                  <span class="model-item-label">Suno V5 — Latest Model</span>
+                <li class="model-dropdown-item is-legacy" data-value="V5" data-tooltip="Legacy model (deprecated in API). Studio-level sound with enhanced quality and faster generation up to 8 minutes.">
+                  <span class="model-item-label">Suno V5 — Studio Sound</span>
+                  <span class="model-item-badge model-badge-legacy">Legacy</span>
                 </li>
-                <li class="model-dropdown-item" data-value="V4_5PLUS" data-tooltip="Most advanced model with enhanced tonal variation and new creative approaches, up to 8 minutes. Best choice for highest quality and longest tracks.">
+                <li class="model-dropdown-item is-legacy" data-value="V4_5PLUS" data-tooltip="Legacy model (deprecated in API). Enhanced tonal variation and rich arrangements, up to 8 minutes.">
                   <span class="model-item-label">Suno V4.5 Plus — Richer Tones</span>
+                  <span class="model-item-badge model-badge-legacy">Legacy</span>
                 </li>
-                <li class="model-dropdown-item" data-value="V4_5ALL" data-tooltip="V4.5-all is better song structure, max 8 min. Perfect for well-structured musical pieces.">
+                <li class="model-dropdown-item is-legacy" data-value="V4_5ALL" data-tooltip="Legacy model (deprecated in API). Improved song structure for well-structured tracks, max 8 min.">
                   <span class="model-item-label">Suno V4.5 All — Better Structure</span>
+                  <span class="model-item-badge model-badge-legacy">Legacy</span>
                 </li>
-                <li class="model-dropdown-item" data-value="V4_5" data-tooltip="Excellent prompt understanding with faster generation speeds, up to 8 minutes. Our advanced model for complex music requests.">
+                <li class="model-dropdown-item is-legacy" data-value="V4_5" data-tooltip="Legacy model (deprecated in API). Strong prompt understanding with fast generation, up to 8 minutes.">
                   <span class="model-item-label">Suno V4.5 — Smart Prompts</span>
+                  <span class="model-item-badge model-badge-legacy">Legacy</span>
                 </li>
-                <li class="model-dropdown-item" data-value="V4" data-tooltip="Enhanced vocal quality and refined audio processing, up to 4 minutes. Ideal choice when vocal clarity is paramount.">
+                <li class="model-dropdown-item is-legacy" data-value="V4" data-tooltip="Legacy model (deprecated in API). Clear vocal processing and refined audio, up to 4 minutes.">
                   <span class="model-item-label">Suno V4 — Improved Vocals</span>
+                  <span class="model-item-badge model-badge-legacy">Legacy</span>
                 </li>
               </ul>
             </div>

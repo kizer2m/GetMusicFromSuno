@@ -550,10 +550,18 @@
     // Theme toggle
     DOM.btnTheme.addEventListener('click', toggleTheme);
 
+    // Model tooltip popup appended to body (avoids backdrop-filter clipping)
+    const tooltipEl = document.createElement('div');
+    tooltipEl.className = 'model-tooltip-popup';
+    document.body.appendChild(tooltipEl);
+
+    const hideModelTooltip = () => tooltipEl.classList.remove('visible');
+
     // Custom model dropdown
     DOM.modelDropdownTrigger.addEventListener('click', (e) => {
       e.stopPropagation();
-      DOM.modelDropdown.classList.toggle('open');
+      const isOpen = DOM.modelDropdown.classList.toggle('open');
+      if (!isOpen) hideModelTooltip();
     });
 
     DOM.modelDropdownMenu.querySelectorAll('.model-dropdown-item').forEach(item => {
@@ -561,19 +569,18 @@
         e.stopPropagation();
         selectModelByValue(item.dataset.value, true);
         DOM.modelDropdown.classList.remove('open');
+        hideModelTooltip();
       });
     });
 
     document.addEventListener('click', (e) => {
       if (!DOM.modelDropdown.contains(e.target)) {
         DOM.modelDropdown.classList.remove('open');
+        hideModelTooltip();
       }
     });
 
-    // Model tooltip popup appended to body (avoids backdrop-filter clipping)
-    const tooltipEl = document.createElement('div');
-    tooltipEl.className = 'model-tooltip-popup';
-    document.body.appendChild(tooltipEl);
+    DOM.modelDropdownMenu.addEventListener('scroll', hideModelTooltip);
 
     DOM.modelDropdownMenu.querySelectorAll('.model-dropdown-item').forEach(item => {
       item.addEventListener('mouseenter', () => {
@@ -607,9 +614,7 @@
         tooltipEl.className = 'model-tooltip-popup visible arrow-' + arrowSide;
       });
 
-      item.addEventListener('mouseleave', () => {
-        tooltipEl.classList.remove('visible');
-      });
+      item.addEventListener('mouseleave', hideModelTooltip);
     });
 
     // Delegated Playlist Events (prevents listener leaks on re-renders)

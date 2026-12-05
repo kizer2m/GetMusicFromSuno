@@ -1,9 +1,9 @@
 # 🎵 Get Music From Suno — AI Music Generator
 
-[![Version](https://img.shields.io/badge/version-1.9.0-purple.svg)](https://github.com/kizer2m/GetMusicFromSuno)
+[![Version](https://img.shields.io/badge/version-1.10.0-purple.svg)](https://github.com/kizer2m/GetMusicFromSuno)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-brightgreen.svg)](https://nodejs.org/)
-[![Suno API](https://img.shields.io/badge/Suno_API-v5.5-blue.svg)](https://sunoapi.org)
+[![Suno API](https://img.shields.io/badge/Suno_API-v6-blue.svg)](https://sunoapi.org)
 
 > **Generate AI music from text prompts using the Suno API.** A self-hosted web application with a premium dark/light UI, built-in playlist, WAV/MP3 download, and audio player. No frameworks — pure vanilla JavaScript.
 
@@ -28,7 +28,7 @@
 | **Text-to-Music & Custom Mode** | Simple text prompt or Custom Mode with Title, Style tags + presets, and custom Lyrics |
 | **Saved Library** | Browse, search, play directly from disk, download, or delete tracks saved in `done/` |
 | **Instrumental & Vocal Toggles** | Choose Instrumental, Male, Female, or both (random per song) — English lyrics by default with vocal timbre matched to the genre |
-| **Suno V5.5 / V5 / V4.5+ / V4.5 All / V4.5 / V4** | Choose from 6 Suno AI model versions |
+| **Suno V6 / V6 Wild / V6 Mini (+ Legacy)** | Choose from the V6 model family (`V6`, `V6_WILD`, `V6_MINI`) or legacy models (`V5.5`–`V4`) |
 | **Model Tooltips** | Hover any model for a description of its capabilities |
 | **WAV + MP3 Download** | Lossless WAV or compressed MP3 — automatic conversion with safe filename collision handling |
 | **Built-in Audio Player** | Play, pause, skip, seek (mouse & touch), ±10s, repeat modes, volume slider, keyboard shortcuts |
@@ -132,7 +132,7 @@ Replace `your_api_key_here` with your actual API key from [sunoapi.org](https://
 |---------|--------|
 | Prompt textarea | Describe the music you want |
 | Song count (+/-) | Set how many songs to generate (1–20) |
-| Model selector | Choose Suno model (V5.5, V5, V4.5+, V4.5 All, V4.5, V4) — hover for details |
+| Model selector | Choose Suno model (V6, V6 Wild, V6 Mini + Legacy V5.5–V4) — hover for details |
 | Format selector | Choose WAV (lossless) or MP3 |
 | ⚡ Generate | Start AI music generation |
 | 🔄 Reset | Clear prompt, playlist, and counters |
@@ -183,6 +183,11 @@ GetMusicFromSuno/
 ---
 
 ## 📋 Changelog
+
+### v1.10.0
+- **Suno V6 Model Family:** Added `V6` (default flagship), `V6_WILD` (experimental), and `V6_MINI` (fast & light) models with `NEW` badges and hover descriptions
+- **Legacy Models Section:** Kept `V5.5`, `V5`, `V4.5 Plus`, `V4.5 All`, `V4.5`, and `V4` in a dedicated `Legacy Models` group below a separator for backward compatibility
+- **V6 Support Updates:** Increased Custom Mode Style input limit to 1,000 characters, updated backend default model to `V6`, and added V6 model codename mappings (`chirp-hawk`, `chirp-hawk-wild`, `chirp-goose`) to server console logs
 
 ### v1.9.0
 - **Male / Female Vocal Toggles:** Added `Male` and `Female` toggles right beside `Instrumental` with smart coupling (both enabled = random male/female vocal selection per song; one enabled = that vocal; unchecking both re-enables Instrumental)

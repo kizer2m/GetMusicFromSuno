@@ -462,14 +462,14 @@ app.post('/api/generate', async (req, res) => {
 
     logMusic(
       'Generate',
-      `Mode: ${modeTag} | Model: ${C.bold}${model || 'V5_5'}${C.reset} | Instrumental: ${isInstrumental ? C.green + 'Yes' : C.yellow + 'No'}${C.reset}${vocalLogStr} | ${summaryText}`
+      `Mode: ${modeTag} | Model: ${C.bold}${model || 'V6'}${C.reset} | Instrumental: ${isInstrumental ? C.green + 'Yes' : C.yellow + 'No'}${C.reset}${vocalLogStr} | ${summaryText}`
     );
 
     const payload = {
       prompt: finalPrompt,
       customMode: isCustom,
       instrumental: isInstrumental,
-      model: model || 'V5_5',
+      model: model || 'V6',
       callBackUrl: 'https://example.com/callback',
     };
     if (cleanTitle) payload.title = cleanTitle;
@@ -533,9 +533,12 @@ app.get('/api/status/:taskId', async (req, res) => {
             if (t.tags) logInfo('  Tags', `${t.tags}`);
             if (t.modelName) {
               const modelFriendly = {
-                'chirp-fenix': 'V5.5', 'chirp-crow': 'V5',
-                'chirp-bluejay': 'V4.5 Plus', 'chirp-auk-turbo': 'V4.5 All',
-                'chirp-auk': 'V4.5', 'chirp-v4': 'V4', 'chirp-v3-5': 'V3.5',
+                'chirp-hawk': 'V6', 'chirp-v6': 'V6', 'suno-v6': 'V6',
+                'chirp-hawk-wild': 'V6 Wild', 'chirp-v6-wild': 'V6 Wild', 'suno-v6-wild': 'V6 Wild',
+                'chirp-goose': 'V6 Mini', 'chirp-v6-mini': 'V6 Mini', 'suno-v6-mini': 'V6 Mini',
+                'chirp-fenix': 'V5.5 (Legacy)', 'chirp-crow': 'V5 (Legacy)',
+                'chirp-bluejay': 'V4.5 Plus (Legacy)', 'chirp-auk-turbo': 'V4.5 All (Legacy)',
+                'chirp-auk': 'V4.5 (Legacy)', 'chirp-v4': 'V4 (Legacy)', 'chirp-v3-5': 'V3.5 (Legacy)',
               }[t.modelName] || t.modelName;
               logInfo('  Model', `${modelFriendly} (${t.modelName})`);
             }
